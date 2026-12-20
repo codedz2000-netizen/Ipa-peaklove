@@ -1,0 +1,56 @@
+
+name: Build PeakLove IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+
+jobs:
+  build:
+    runs-on: macos-14
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Select Xcode
+        run: sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
+
+      - name: Check project
+        run: |
+          ls -la
+          xcodebuild -project PeakLove.xcodeproj -list
+
+      - name: Build IPA
+        run: |
+          set -euo pipefail
+          xcodebuild \
+            -project PeakLove.xcodeproj \
+            -scheme PeakLove \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+
+      - name: Package IPA
+        run: |
+          set -euo pipefail
+          APP="build/Build/Products/Release-iphoneos/PeakLove.app"
+          test -d "$APP"
+          rm -rf out PeakLove-unsigned.ipa
+          mkdir -p out/Payload
+          cp -R "$APP" out/Payload/
+          (cd out && zip -qry ../PeakLove-unsigned.ipa Payload)
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: PeakLove-unsigned-IPA
+          path: PeakLove-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 14
